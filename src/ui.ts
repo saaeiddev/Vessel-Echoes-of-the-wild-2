@@ -106,7 +106,22 @@ export class GameUI {
       }
     }
 
-    document.getElementById('btn-new-game')?.addEventListener('click', () => handlers.onNewGame());
+    const newGameButton = document.getElementById('btn-new-game');
+    let lastNewGameActivation = 0;
+    const activateNewGame = (event: Event) => {
+      const now = Date.now();
+      // Touch browsers may emit pointerup/touchend and a synthetic click for one tap.
+      // Debounce those equivalent events so a single tap starts exactly one new game.
+      if (now - lastNewGameActivation < 500) return;
+      lastNewGameActivation = now;
+      if (event.type !== 'click') event.preventDefault();
+      handlers.onNewGame();
+    };
+    newGameButton?.addEventListener('click', activateNewGame);
+    newGameButton?.addEventListener('pointerup', (event: PointerEvent) => {
+      if (event.pointerType === 'touch') activateNewGame(event);
+    });
+    newGameButton?.addEventListener('touchend', activateNewGame, { passive: false });
     this.btnContinue.addEventListener('click', () => handlers.onContinue());
     document.getElementById('btn-settings')?.addEventListener('click', () => {
       this.settingsReturnToPause = false;
