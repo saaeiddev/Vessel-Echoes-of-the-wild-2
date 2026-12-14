@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>VESSEL: ECHOES OF THE WILD</title>
+  <script src="https://www.gstatic.com/pillowfort/storage/v1.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+  {"imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+    "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+  }}
+  </script>
+  <script src="https://www.gstatic.com/pillowfort/touch-gamepad/v1.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --gold: #e8c77b;
+      --gold-dim: rgba(232, 199, 123, 0.55);
+      --teal: #5ef2df;
+      --teal-glow: rgba(94, 242, 223, 0.45);
+      --forest-ink: rgba(11, 22, 18, 0.78);
+      --forest-deep: rgba(7, 15, 13, 0.90);
+      --parchment: #f4efe2;
+      --muted: #b8c7be;
+      --border-gold: rgba(232, 199, 123, 0.36);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0d1d17;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--parchment);
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Subtle ethereal vignette when in Echo spiritual form or scent vision */
+    #screen-aura {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0;
+      transition: opacity 0.45s ease, box-shadow 0.45s ease;
+    }
+    #screen-aura.echo-mode {
+      opacity: 1;
+      box-shadow: inset 0 0 90px rgba(94, 242, 223, 0.28);
+    }
+    #screen-aura.scent-mode {
+      opacity: 1;
+      box-shadow: inset 0 0 110px rgba(242, 200, 94, 0.38);
+    }
+    #screen-aura.vision-mode {
+      opacity: 1;
+      box-shadow: inset 0 0 120px rgba(94, 242, 223, 0.42);
+    }
+
+    /* MAIN MENU OVERLAY */
+    #main-menu {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 42%, rgba(12, 32, 26, 0.18) 0%, rgba(7, 17, 14, 0.72) 100%);
+      padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+      transition: opacity 0.5s ease;
+    }
+    #main-menu.hidden { opacity: 0; pointer-events: none; display: none; }
+
+    .title-emblem {
+      text-align: center;
+      margin-bottom: 28px;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.85);
+    }
+    .title-rune {
+      display: inline-block;
+      width: 44px;
+      height: 44px;
+      margin-bottom: 8px;
+      filter: drop-shadow(0 0 14px var(--teal-glow));
+    }
+    .title-main {
+      font-size: clamp(44px, 7vw, 76px);
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      padding-left: 0.24em;
+      color: var(--parchment);
+      line-height: 1.05;
+    }
+    .title-divider {
+      width: 220px;
+      height: 1px;
+      margin: 10px auto 12px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    }
+    .title-sub {
+      font-size: clamp(14px, 2vw, 20px);
+      letter-spacing: 0.34em;
+      padding-left: 0.34em;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    .menu-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: min(280px, 84vw);
+    }
+
+    .vessel-btn {
+      pointer-events: auto;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--parchment);
+      background: linear-gradient(180deg, rgba(20, 42, 34, 0.82), rgba(10, 22, 18, 0.90));
+      border: 1px solid var(--border-gold);
+      padding: 13px 22px;
+      min-height: 48px;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+    }
+    .vessel-btn:hover, .vessel-btn:focus-visible {
+      border-color: var(--teal);
+      background: linear-gradient(180deg, rgba(28, 62, 50, 0.90), rgba(14, 34, 28, 0.95));
+      box-shadow: 0 0 20px rgba(94, 242, 223, 0.26);
+      transform: translateY(-1px);
+      outline: none;
+    }
+    .vessel-btn.primary {
+      border-color: var(--gold);
+      background: linear-gradient(180deg, rgba(44, 78, 62, 0.90), rgba(18, 40, 32, 0.95));
+      color: #fffaf0;
+    }
+    .vessel-btn.hidden { display: none; }
+
+    .menu-hint {
+      margin-top: 22px;
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-align: center;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+    }
+
+    /* MODAL PANELS (Settings, Credits, Pause, Victory) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 14, 12, 0.72);
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-panel {
+      width: min(440px, 92vw);
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(16, 33, 27, 0.96), rgba(9, 19, 16, 0.98));
+      border: 1px solid var(--border-gold);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(94, 242, 223, 0.08);
+      padding: 26px 28px;
+      text-align: center;
+    }
+    .modal-title {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .modal-sub {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin: 14px 0;
+      text-align: left;
+      font-size: 15px;
+    }
+    .setting-row input[type="range"] {
+      width: 150px;
+      accent-color: var(--teal);
+      cursor: pointer;
+    }
+    .setting-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--teal);
+      cursor: pointer;
+    }
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .victory-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 18px 0;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(232, 199, 123, 0.22);
+    }
+    .stat-box { text-align: center; }
+    .stat-val { font-size: 22px; font-weight: 700; color: var(--teal); }
+    .stat-lbl { font-size: 12px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+
+    /* IN-GAME HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      display: none;
+      padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    }
+    #hud.visible { display: block; }
+
+    /* Top Center: Compass + Objective */
+    .hud-top-center {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: min(460px, 70vw);
+    }
+    .compass-bar {
+      position: relative;
+      width: min(290px, 60vw);
+      height: 26px;
+      background: linear-gradient(90deg, transparent, var(--forest-ink) 18%, var(--forest-ink) 82%, transparent);
+      border-bottom: 1px solid var(--border-gold);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .compass-track {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+    .compass-tick {
+      position: absolute;
+      top: 4px;
+      transform: translateX(-50%);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
+    }
+    .compass-tick.cardinal { color: var(--parchment); }
+    .compass-marker {
+      position: absolute;
+      top: 5px;
+      transform: translateX(-50%);
+      width: 10px;
+      height: 10px;
+      background: var(--gold);
+      border: 1px solid #fff;
+      transform-origin: center;
+      rotate: 45deg;
+      box-shadow: 0 0 10px var(--gold);
+    }
+    .objective-pill {
+      background: var(--forest-ink);
+      border: 1px solid var(--border-gold);
+      padding: 5px 16px;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      color: var(--parchment);
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .objective-stage {
+      color: var(--gold);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      font-size: 11px;
+    }
+
+    /* Top Right: Minimal Controls */
+    .hud-top-right {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(18px, env(safe-area-inset-right));
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .hud-icon-btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--parchment);
+      background: var(--forest-ink);
+      border: 1px solid var(--border-gold);
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .hud-icon-btn:hover { border-color: var(--teal); background: rgba(20, 48, 38, 0.9); }
+
+    /* Center Reticle & Possession Prompt */
+    .reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 6px;
+      height: 6px;
+      margin: -3px 0 0 -3px;
+      border-radius: 50%;
+      background: rgba(244, 239, 226, 0.7);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .reticle.locked {
+      transform: scale(1.7);
+      background: var(--teal);
+      box-shadow: 0 0 12px var(--teal);
+    }
+
+    .context-prompt {
+      position: absolute;
+      bottom: 122px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, rgba(10, 24, 20, 0.15), rgba(11, 28, 23, 0.92) 18%, rgba(11, 28, 23, 0.92) 82%, rgba(10, 24, 20, 0.15));
+      border-top: 1px solid var(--teal);
+      border-bottom: 1px solid var(--teal);
+      padding: 8px 24px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
+    }
+    .context-prompt.visible { display: flex; }
+    .key-cap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 7px;
+      border: 1px solid var(--gold);
+      background: rgba(232, 199, 123, 0.18);
+      color: var(--gold);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* Toast Banner */
+    .toast-msg {
+      position: absolute;
+      top: 122px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--forest-deep);
+      border: 1px solid var(--teal);
+      padding: 7px 18px;
+      font-size: 14px;
+      color: var(--teal);
+      letter-spacing: 0.06em;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+      text-align: center;
+      max-width: 82vw;
+    }
+    .toast-msg.visible { opacity: 1; }
+
+    /* Bottom Left: Current Vessel Plate */
+    .hud-bottom-left {
+      position: absolute;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: max(18px, env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--forest-ink);
+      border: 1px solid var(--border-gold);
+      padding: 9px 15px 9px 11px;
+      min-width: 210px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+    }
+    .vessel-icon-wrap {
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--teal);
+      background: radial-gradient(circle, rgba(94, 242, 223, 0.22), rgba(8, 18, 15, 0.85));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .vessel-icon-wrap svg { width: 28px; height: 28px; stroke: var(--teal); fill: none; stroke-width: 1.8; }
+    .vessel-meta { display: flex; flex-direction: column; gap: 2px; }
+    .vessel-state-tag {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--teal);
+    }
+    .vessel-name {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--parchment);
+      line-height: 1.1;
+    }
+    .vessel-telemetry {
+      display: none;
+      margin-top: 3px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .vessel-telemetry.visible { display: block; }
+    .vessel-telemetry .tel-val { color: var(--parchment); font-weight: 700; font-size: 14px; }
+    .vessel-telemetry .tel-unit { color: var(--gold-dim); font-size: 10px; }
+    .vessel-telemetry .tel-accent { color: var(--teal); font-weight: 700; font-size: 11px; }
+    .vessel-telemetry .tel-warn { color: #ff8e6e; font-weight: 700; font-size: 11px; }
+
+    /* Bottom Right: Ability & Controls Plate */
+    .hud-bottom-right {
+      position: absolute;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      right: max(18px, env(safe-area-inset-right));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .ability-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--forest-ink);
+      border: 1px solid var(--border-gold);
+      padding: 9px 14px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+    }
+    .ability-info { text-align: right; }
+    .ability-name { font-size: 15px; font-weight: 700; color: var(--gold); letter-spacing: 0.06em; }
+    .ability-sub { font-size: 12px; color: var(--muted); }
+    .ability-cd-bar {
+      width: 120px;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.14);
+      margin-top: 4px;
+      overflow: hidden;
+    }
+    .ability-cd-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--teal);
+      transition: width 0.08s linear;
+    }
+    .controls-strip {
+      display: flex;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(8, 18, 15, 0.65);
+      padding: 4px 10px;
+      border: 1px solid rgba(232, 199, 123, 0.18);
+    }
+    .controls-strip b { color: var(--gold); }
+
+    /* Mobile safe-zone adjustments when touch gamepad occupies bottom corners */
+    @media (pointer: coarse), (max-width: 860px) {
+      .title-emblem { margin-bottom: 14px; }
+      .title-rune { width: 28px; height: 28px; margin-bottom: 4px; }
+      .title-main { font-size: 38px; }
+      .title-divider { margin: 6px auto 6px; }
+      .title-sub { font-size: 13px; }
+      .menu-buttons {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        width: min(560px, 90vw);
+        gap: 10px;
+      }
+      .vessel-btn { min-height: 44px; padding: 9px 18px; font-size: 14px; }
+      .menu-hint { margin-top: 12px; font-size: 12px; }
+
+      .hud-bottom-left {
+        top: max(10px, env(safe-area-inset-top));
+        bottom: auto;
+        left: 64px; /* clear host top-left Play menu */
+        padding: 5px 10px;
+        min-width: 140px;
+      }
+      .vessel-icon-wrap { width: 32px; height: 32px; }
+      .vessel-name { font-size: 14px; }
+      .hud-bottom-right {
+        top: 62px;
+        bottom: auto;
+        right: max(12px, env(safe-area-inset-right));
+      }
+      .controls-strip { display: none; }
+      .hud-top-center { width: min(280px, 40vw); }
+      .objective-pill { font-size: 12px; padding: 4px 10px; }
+      .toast-msg { top: 112px; font-size: 13px; padding: 5px 14px; }
+      .context-prompt { bottom: 86px; font-size: 14px; padding: 6px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="screen-aura"></div>
+
+  <div id="ui-root">
+    <!-- MAIN MENU -->
+    <div id="main-menu">
+      <div class="title-emblem">
+        <svg class="title-rune" viewBox="0 0 48 48" fill="none" stroke="#5ef2df" stroke-width="2">
+          <polygon points="24,4 38,24 24,44 10,24" />
+          <circle cx="24" cy="24" r="6" fill="rgba(94,242,223,0.3)" />
+          <line x1="24" y1="4" x2="24" y2="14" />
+          <line x1="24" y1="34" x2="24" y2="44" />
+        </svg>
+        <h1 class="title-main">VESSEL</h1>
+        <div class="title-divider"></div>
+        <div class="title-sub">Echoes of the Wild</div>
+      </div>
+
+      <div class="menu-buttons">
+        <button id="btn-new-game" class="vessel-btn primary">New Game</button>
+        <button id="btn-continue" class="vessel-btn hidden">Continue</button>
+        <button id="btn-settings" class="vessel-btn">Settings</button>
+        <button id="btn-credits" class="vessel-btn">Credits</button>
+      </div>
+
+      <div id="menu-controls-hint" class="menu-hint">
+        WASD Move • Mouse Look • E Possess • Q Exit Vessel • F Ability • Space Jump
+      </div>
+    </div>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud">
+      <div class="hud-top-center">
+        <div class="compass-bar">
+          <div id="compass-track" class="compass-track"></div>
+        </div>
+        <div class="objective-pill">
+          <span id="hud-stage-tag" class="objective-stage">Stage I</span>
+          <span id="hud-objective">Discover the Wild Fox along the sunlit forest path.</span>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <button id="btn-hud-mute" class="hud-icon-btn" title="Toggle Audio">SFX</button>
+        <button id="btn-hud-pause" class="hud-icon-btn" title="Pause (ESC)">ESC</button>
+      </div>
+
+      <div id="reticle" class="reticle"></div>
+      <div id="toast-msg" class="toast-msg"></div>
+
+      <div id="context-prompt" class="context-prompt">
+        <span id="prompt-key" class="key-cap">E</span>
+        <span id="prompt-text">Possess Wild Fox</span>
+      </div>
+
+      <div class="hud-bottom-left">
+        <div id="vessel-icon" class="vessel-icon-wrap"></div>
+        <div class="vessel-meta">
+          <div id="vessel-state-tag" class="vessel-state-tag">Spiritual Form</div>
+          <div id="vessel-name" class="vessel-name">The Echo</div>
+          <div id="vessel-telemetry" class="vessel-telemetry"></div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-right">
+        <div class="ability-card">
+          <div class="ability-info">
+            <div id="ability-name" class="ability-name">Spirit Pulse</div>
+            <div id="ability-sub" class="ability-sub">Sense nearby vessels</div>
+            <div class="ability-cd-bar"><div id="ability-cd-fill" class="ability-cd-fill"></div></div>
+          </div>
+          <span class="key-cap">F</span>
+        </div>
+        <div id="controls-strip" class="controls-strip">
+          <span><b>WASD</b> Move</span>
+          <span><b>Shift</b> Sprint</span>
+          <span><b>Space</b> Jump</span>
+          <span><b>E</b> Possess</span>
+          <span id="hint-exit"><b>Q</b> Exit</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pause-modal" class="modal-backdrop">
+      <div class="modal-panel">
+        <div class="modal-title">Paused</div>
+        <div class="modal-sub">The Forgotten Valley awaits your consciousness.</div>
+        <div class="modal-actions">
+          <button id="btn-resume" class="vessel-btn primary">Resume</button>
+          <button id="btn-restart" class="vessel-btn">Restart Level</button>
+          <button id="btn-pause-settings" class="vessel-btn">Settings</button>
+          <button id="btn-main-menu" class="vessel-btn">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settings-modal" class="modal-backdrop">
+      <div class="modal-panel">
+        <div class="modal-title">Settings</div>
+        <div class="modal-sub">Audio &amp; Camera Calibration</div>
+        <div class="setting-row">
+          <label for="set-master">Master Volume</label>
+          <input id="set-master" type="range" min="0" max="1" step="0.05" value="0.85">
+        </div>
+        <div class="setting-row">
+          <label for="set-music">Music Volume</label>
+          <input id="set-music" type="range" min="0" max="1" step="0.05" value="0.55">
+        </div>
+        <div class="setting-row">
+          <label for="set-sfx">SFX Volume</label>
+          <input id="set-sfx" type="range" min="0" max="1" step="0.05" value="0.85">
+        </div>
+        <div class="setting-row">
+          <label for="set-sens">Mouse Sensitivity</label>
+          <input id="set-sens" type="range" min="0.4" max="2.2" step="0.1" value="1.0">
+        </div>
+        <div class="setting-row">
+          <label for="set-invert">Invert Camera Y</label>
+          <input id="set-invert" type="checkbox">
+        </div>
+        <div class="modal-actions">
+          <button id="btn-settings-close" class="vessel-btn primary">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CREDITS MODAL -->
+    <div id="credits-modal" class="modal-backdrop">
+      <div class="modal-panel">
+        <div class="modal-title">Credits</div>
+        <div class="modal-sub">VESSEL: ECHOES OF THE WILD</div>
+        <p style="font-size:15px; line-height:1.65; color:var(--parchment); margin-bottom:14px;">
+          An original third-person 3D body-possession adventure built with Three.js &amp; WebGL.<br>
+          Explore The Forgotten Valley as The Echo, Wild Fox, Human Scout, Ancient Stoneback, Valley Rover, Trail Scrambler, Survey Quadcopter, and Golden Falcon.
+        </p>
+        <p style="font-size:13px; color:var(--muted);">
+          Typography: Spectral (SIL Open Font License 1.1)
+        </p>
+        <div class="modal-actions">
+          <button id="btn-credits-close" class="vessel-btn primary">Back</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MISSION COMPLETED MODAL -->
+    <div id="victory-modal" class="modal-backdrop">
+      <div class="modal-panel">
+        <div class="modal-title">The First Awakening</div>
+        <div class="modal-sub">Mission Completed — The Forgotten Valley Resonates</div>
+        <p style="font-size:15px; line-height:1.6; color:var(--parchment);">
+          Through swift paws, steady hands, and ancient stone, The Echo has rekindled the Sanctuary of the Wild.
+        </p>
+        <div class="victory-stats">
+          <div class="stat-box">
+            <div id="stat-time" class="stat-val">00:00</div>
+            <div class="stat-lbl">Time</div>
+          </div>
+          <div class="stat-box">
+            <div id="stat-possessions" class="stat-val">3</div>
+            <div class="stat-lbl">Possessions</div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-play-again" class="vessel-btn primary">Play Again</button>
+          <button id="btn-victory-menu" class="vessel-btn">Main Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
