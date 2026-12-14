@@ -190,6 +190,7 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
   screenshots:
+    if: github.event_name == 'workflow_dispatch'
     needs: deploy
     runs-on: ubuntu-latest
     steps:
