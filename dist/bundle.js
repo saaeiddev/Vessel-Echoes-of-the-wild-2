@@ -6852,7 +6852,20 @@ var GameUI = class {
         hint.textContent = "Left Pad Move \u2022 Drag to Look \u2022 Touch Buttons to Possess, Exit & Use Abilities";
       }
     }
-    document.getElementById("btn-new-game")?.addEventListener("click", () => handlers.onNewGame());
+    const newGameButton = document.getElementById("btn-new-game");
+    let lastNewGameActivation = 0;
+    const activateNewGame = (event) => {
+      const now = Date.now();
+      if (now - lastNewGameActivation < 500) return;
+      lastNewGameActivation = now;
+      if (event.type !== "click") event.preventDefault();
+      handlers.onNewGame();
+    };
+    newGameButton?.addEventListener("click", activateNewGame);
+    newGameButton?.addEventListener("pointerup", (event) => {
+      if (event.pointerType === "touch") activateNewGame(event);
+    });
+    newGameButton?.addEventListener("touchend", activateNewGame, { passive: false });
     this.btnContinue.addEventListener("click", () => handlers.onContinue());
     document.getElementById("btn-settings")?.addEventListener("click", () => {
       this.settingsReturnToPause = false;
