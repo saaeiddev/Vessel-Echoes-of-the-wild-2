@@ -2,7 +2,7 @@ name: Publish Vessel – Echoes of the Wild 2
 on:
   push:
     branches: [main]
-    paths: [".github/workflows/publish-game.yml"]
+    paths:\n      - ".github/workflows/publish-game.yml"\n      - "index.html"\n      - "src/**"\n      - "dist/**"
   workflow_dispatch:
 permissions:
   contents: write
@@ -217,6 +217,31 @@ jobs:
             await page.waitForFunction(() => document.querySelector('#main-menu')?.classList.contains('hidden'),null,{timeout:30000});
             await page.waitForTimeout(12000);
             await page.screenshot({path:'screenshots/gameplay.png',timeout:0,animations:'disabled'});
+
+            // Emulate a real touch device and verify one tap starts the game.
+            const mobile = await browser.newPage({
+              viewport: { width: 390, height: 844 },
+              deviceScaleFactor: 3,
+              isMobile: true,
+              hasTouch: true
+            });
+            mobile.on('pageerror', e => console.error('MOBILE_PAGE_ERROR:', e.message));
+            await mobile.goto('http://127.0.0.1:8000/', { waitUntil: 'domcontentloaded', timeout: 120000 });
+            await mobile.waitForSelector('#btn-new-game', { timeout: 120000 });
+            await mobile.waitForTimeout(5000);
+            const buttonBox = await mobile.locator('#btn-new-game').boundingBox();
+            if (!buttonBox) throw new Error('New Game button is not visible in mobile viewport');
+            await mobile.touchscreen.tap(
+              buttonBox.x + buttonBox.width / 2,
+              buttonBox.y + buttonBox.height / 2
+            );
+            await mobile.waitForFunction(
+              () => document.querySelector('#main-menu')?.classList.contains('hidden'),
+              null,
+              { timeout: 30000 }
+            );
+            await mobile.waitForTimeout(8000);
+            await mobile.screenshot({path:'screenshots/gameplay-mobile.png',timeout:0,animations:'disabled'});
             await browser.close();
             server.kill();
           })().catch(e=>{console.error(e);process.exit(1)});
@@ -227,7 +252,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add screenshots/main-menu.png screenshots/gameplay.png
+          git add screenshots/main-menu.png screenshots/gameplay.png screenshots/gameplay-mobile.png
           if ! git diff --cached --quiet; then
             git commit -m "Add screenshots captured from the live game"
             git push
