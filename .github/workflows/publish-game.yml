@@ -2,7 +2,11 @@ name: Publish Vessel – Echoes of the Wild 2
 on:
   push:
     branches: [main]
-    paths:\n      - ".github/workflows/publish-game.yml"\n      - "index.html"\n      - "src/**"\n      - "dist/**"
+    paths:
+      - ".github/workflows/publish-game.yml"
+      - "index.html"
+      - "src/**"
+      - "dist/**"
   workflow_dispatch:
 permissions:
   contents: write
