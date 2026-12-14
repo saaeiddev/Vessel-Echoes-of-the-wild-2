@@ -13,7 +13,7 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: vessel-pages
+  group: vessel-pages-touchfix
   cancel-in-progress: false
 jobs:
   prepare:
