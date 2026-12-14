@@ -21,13 +21,17 @@ jobs:
         run: |
           set -euo pipefail
           ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)"
-          test -n "$ZIP_FILE"
-          mkdir -p /tmp/vessel-extract
-          unzip -q "$ZIP_FILE" -d /tmp/vessel-extract
-          test -f /tmp/vessel-extract/index.html
-          test -f /tmp/vessel-extract/dist/bundle.js
-          rsync -a --exclude='.git/' --exclude='.github/' /tmp/vessel-extract/ ./
-          rm -f "$ZIP_FILE"
+          if [ -n "$ZIP_FILE" ]; then
+            mkdir -p /tmp/vessel-extract
+            unzip -q "$ZIP_FILE" -d /tmp/vessel-extract
+            test -f /tmp/vessel-extract/index.html
+            test -f /tmp/vessel-extract/dist/bundle.js
+            rsync -a --exclude='.git/' --exclude='.github/' /tmp/vessel-extract/ ./
+            rm -f "$ZIP_FILE"
+          else
+            test -f index.html
+            test -f dist/bundle.js
+          fi
           cat > README.md <<'EOF'
           <div align="center">
 
