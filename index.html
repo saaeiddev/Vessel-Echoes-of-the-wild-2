@@ -175,6 +175,11 @@
       transform: translateY(-1px);
       outline: none;
     }
+    #btn-new-game {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     .vessel-btn.primary {
       border-color: var(--gold);
       background: linear-gradient(180deg, rgba(44, 78, 62, 0.90), rgba(18, 40, 32, 0.95));
@@ -611,7 +616,7 @@
       </div>
 
       <div class="menu-buttons">
-        <button id="btn-new-game" class="vessel-btn primary">New Game</button>
+        <button id="btn-new-game" type="button" class="vessel-btn primary">New Game</button>
         <button id="btn-continue" class="vessel-btn hidden">Continue</button>
         <button id="btn-settings" class="vessel-btn">Settings</button>
         <button id="btn-credits" class="vessel-btn">Credits</button>
