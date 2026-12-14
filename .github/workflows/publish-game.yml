@@ -212,11 +212,11 @@ jobs:
             await page.goto('http://127.0.0.1:8000/',{waitUntil:'domcontentloaded',timeout:120000});
             await page.waitForSelector('#btn-new-game',{timeout:120000});
             await page.waitForTimeout(10000);
-            await page.screenshot({path:'screenshots/main-menu.png'});
+            await page.screenshot({path:'screenshots/main-menu.png',timeout:0,animations:'disabled'});
             await page.locator('#btn-new-game').click();
             await page.waitForFunction(() => document.querySelector('#main-menu')?.classList.contains('hidden'),null,{timeout:30000});
             await page.waitForTimeout(12000);
-            await page.screenshot({path:'screenshots/gameplay.png'});
+            await page.screenshot({path:'screenshots/gameplay.png',timeout:0,animations:'disabled'});
             await browser.close();
             server.kill();
           })().catch(e=>{console.error(e);process.exit(1)});
